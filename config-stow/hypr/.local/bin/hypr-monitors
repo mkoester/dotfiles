@@ -243,11 +243,14 @@ def live_monitors(json_file=None):
                              capture_output=True, text=True, check=True).stdout
     out = []
     for m in json.loads(raw):
-        # kanshi matches on "Make Model Serial". Fall back to the connector when any part is
-        # missing: a match string with an empty field would match nothing, silently.
+        # kanshi matches on "Make Model Serial". A missing serial becomes a `*` glob (kanshi
+        # itself fills it with "Unknown"; kanshi(5) allows glob(7) patterns): a laptop panel
+        # often has no serial, and its CONNECTOR is not stable — mkTuxedoCachy's panel was
+        # eDP-2 until a slow boot (2026-12-06) probed amdgpu before nvidia and named it eDP-1,
+        # and every profile naming eDP-2 stopped matching. Only with no make/model at all is
+        # the connector the fallback: a match string of empty fields would match nothing.
         make, model, serial = m.get("make", ""), m.get("model", ""), m.get("serial", "")
-        match = " ".join(x for x in (make, model, serial) if x) if all((make, model, serial)) \
-            else m.get("name", "")
+        match = f"{make} {model} {serial or '*'}" if make and model else m.get("name", "")
         out.append({
             "match": match,
             "connector": m.get("name", ""),

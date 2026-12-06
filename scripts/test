@@ -773,6 +773,10 @@ else
 	# A monitor with no make/model/serial (a laptop panel often reports none) must fall back to
 	# its connector name. Building "  " from three empty fields would match NOTHING, silently.
 	is "$(gen demo | grep -c '"eDP-1" enable')" '1' 'an output with no EDID strings falls back to its connector'
+	# Make and model but NO serial must NOT fall back to the connector: connector names change
+	# with driver probe order (mkTuxedoCachy's panel went eDP-2 -> eDP-1, 2026-12-06).
+	is "$(gen demo | grep -c '"Acme Panel13 \*" enable')" '1' 'a serial-less output matches by make/model glob'
+	is "$(gen demo | grep -c '"eDP-2"')" '0' 'a serial-less output does not use its connector'
 
 	# The captured profile has to be valid kanshi input. This is the only assertion that tests
 	# the real parser rather than our model of it -- it is what caught the trailing-comment bug.
