@@ -900,6 +900,8 @@ systemctl --user enable --now kanshi.service
 
 If the package ships no unit (`pacman -Ql kanshi | grep systemd`), fall back to `spawn-at-startup "kanshi"` in the Niri config. `kanshictl status` shows the live profile; `kanshictl reload` re-reads the config. On Hyprland, SUPER+P opens `hypr-monitors --fzf`, which lists the profiles, marks the live one `● active` (from `kanshictl status`) and starts the cursor on it.
 
+**kanshi forgets a `switch` on the next output change**: it re-applies the first profile matching the connected screens. A monitor whose input is on AUTO drops hot-plug while it scans for signal, so turning it off undid the pick within seconds (2026-12-06). So SUPER+P and SUPER+ALT+D/S go through `hypr-monitors --switch <name>`, which remembers the pick in `$XDG_RUNTIME_DIR/hypr-monitors.choice`. A profile opts in to restoring it with `exec $HOME/.local/bin/hypr-monitors --restore &`. Only mkTuxedoCachy's profiles do so far; add the line on any machine with the same symptom. Match outputs by `"Make Model Serial"` (a `*` glob for a missing serial), never by connector: connector names follow driver probe order and can change between boots.
+
 **Closing a laptop lid with the internal panel off needs no config.** logind's default `HandleLidSwitchDocked=ignore` applies whenever an external connector is connected *and enabled* (`/sys/class/drm/card*-*/{status,enabled}`), which is exactly the state a profile with the internal panel disabled leaves. Confirmed on a laptop with two externals (2026-11-17): lid closed, no suspend. Only an undocked lid close suspends.
 
 **Do not also install `nwg-displays`.** It writes `~/.config/niri/monitor.kdl`, and the resulting Niri config reload discards every transient change kanshi applied.
