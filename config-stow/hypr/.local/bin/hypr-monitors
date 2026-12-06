@@ -56,6 +56,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 KANSHI_CONFIG = os.path.expanduser("~/.config/kanshi/config")
 
@@ -224,6 +225,64 @@ def kanshi_running():
 TEMP_DIR = os.path.expanduser("~/.config/kanshi/config.d")
 TEMP_PREFIX = "90-temp-"
 
+# THE PICKED PROFILE IS REMEMBERED, because kanshi does not (2026-12-06). On every output change
+# kanshi auto-applies the FIRST profile matching the connected screens, forgetting a `switch`.
+# A screen whose input is on AUTO (mkTuxedoCachy's 32", shared with mkDesktop) drops hot-plug
+# while scanning for signal the moment a profile turns it off, so the pick was undone within
+# seconds. Profiles opt in with `exec $HOME/.local/bin/hypr-monitors --restore &`.
+# In $XDG_RUNTIME_DIR, so a login starts from kanshi's own choice again.
+CHOICE_FILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"),
+                           "hypr-monitors.choice")
+RESTORE_SETTLE_S = 1.0
+
+
+def read_choice():
+    try:
+        return io.open(CHOICE_FILE, encoding="utf-8").read().strip() or None
+    except OSError:
+        return None
+
+
+def write_choice(name):
+    if name:
+        io.open(CHOICE_FILE, "w", encoding="utf-8").write(name + "\n")
+    elif os.path.exists(CHOICE_FILE):
+        os.remove(CHOICE_FILE)
+
+
+def switch(name):
+    """`kanshictl switch` that remembers the pick for --restore.
+
+    Written BEFORE switching: the switch fires the profile's own `exec --restore`, which must
+    already see the new pick, or it would switch straight back to the previous one. Rolled
+    back if kanshi refuses the profile.
+    """
+    previous = read_choice()
+    write_choice(name)
+    rc = subprocess.run(["kanshictl", "switch", name]).returncode
+    if rc != 0:
+        write_choice(previous)
+    return rc
+
+
+def restore():
+    """Re-apply the remembered pick if kanshi auto-applied something else.
+
+    Waits briefly first, so a screen flapping its hot-plug settles before kanshi is asked again.
+    A pick that no longer matches the connected screens (the dock really was unplugged) is
+    FORGOTTEN, so kanshi's automatic choice stands and re-docking does not resurrect it.
+    """
+    choice = read_choice()
+    if not choice:
+        return 0
+    time.sleep(RESTORE_SETTLE_S)
+    if current_profile() == choice:
+        return 0
+    r = subprocess.run(["kanshictl", "switch", choice], capture_output=True, text=True)
+    if r.returncode != 0:
+        write_choice(None)
+    return 0
+
 
 def live_monitors(json_file=None):
     """Current outputs as [(match_string, enabled, x, y, scale, transform, mode_note)].
@@ -372,11 +431,21 @@ def main():
                     help="with --save: write to workstation-private/<host>/kanshi/ instead of a "
                          "machine-local temp file, so it syncs and can be committed")
     ap.add_argument("--delete", metavar="NAME", help="remove a temporary profile")
+    ap.add_argument("--switch", metavar="NAME",
+                    help="switch to a profile and remember it for --restore (for keybinds)")
+    ap.add_argument("--restore", action="store_true",
+                    help="re-apply the remembered profile (run from a kanshi profile's exec)")
     ap.add_argument("--dry-run", action="store_true",
                     help="with --save: print the profile instead of writing it")
     ap.add_argument("--monitors-json", metavar="FILE",
                     help="read the layout from a JSON file instead of hyprctl (for testing)")
     args = ap.parse_args()
+
+    if args.restore:
+        return restore()
+
+    if args.switch:
+        return switch(args.switch)
 
     if args.delete:
         delete_profile(args.delete)
@@ -488,7 +557,7 @@ def main():
 
     if not name:
         return 0
-    return subprocess.run(["kanshictl", "switch", name]).returncode
+    return switch(name)
 
 
 def hold_on_failure(run, interactive):

@@ -824,7 +824,7 @@ else
 	chmod u+x "$sd/bin/kanshictl" "$sd/bin/dms" "$sd/bin/fzf"
 	pop() {  # pop <query> <key> <pick>
 		STUB_LOG="$sd/log" STUB_QUERY="$1" STUB_KEY="$2" STUB_PICK="$3" \
-		STUB_ARGS="$sd/args" STUB_IN="$sd/in" \
+		STUB_ARGS="$sd/args" STUB_IN="$sd/in" XDG_RUNTIME_DIR="$sd" \
 		PATH="$sd/bin:$PATH" python3 "$HM" --fzf \
 			--config "$REPO/tests/fixtures/hypr-monitors-kanshi.conf" \
 			--monitors-json "$REPO/tests/fixtures/hypr-monitors-live.json" 2>&1 </dev/null
@@ -847,6 +847,26 @@ else
 	# A marked row picked with ENTER must still switch by its bare name.
 	: > "$sd/log"; STUB_CURRENT=solo pop '' '' "$(printf '\033[1;32msolo\033[0m\tx \033[1;36m● active\033[0m')" >/dev/null
 	is "$(cat "$sd/log")" 'kanshictl switch solo' 'picking the marked row switches by its bare name'
+
+	# THE PICK IS REMEMBERED for --restore (2026-12-06): kanshi re-matches on every output
+	# change, and a screen on AUTO input drops hot-plug when turned off, undoing the pick.
+	# XDG_RUNTIME_DIR points at the scratch dir, so the real session's choice is never touched.
+	hmx() { XDG_RUNTIME_DIR="$sd" STUB_LOG="$sd/log" PATH="$sd/bin:$PATH" python3 "$HM" "$@" </dev/null 2>&1; }
+	choice() { cat "$sd/hypr-monitors.choice" 2>/dev/null || echo '<none>'; }
+	rm -f "$sd/hypr-monitors.choice"; pop '' '' "$(printf 'solo\tx')" >/dev/null
+	is "$(choice)" 'solo' 'ENTER remembers the picked profile'
+	STUB_RC=1 pop '' '' "$(printf 'docked\tx')" >/dev/null
+	is "$(choice)" 'solo' '...and a refused switch keeps the previous pick'
+	: > "$sd/log"; rm -f "$sd/hypr-monitors.choice"; hmx --switch docked >/dev/null
+	is "$(cat "$sd/log") / $(choice)" 'kanshictl switch docked / docked' '--switch switches and remembers'
+	: > "$sd/log"; STUB_CURRENT=solo hmx --restore >/dev/null
+	is "$(cat "$sd/log")" 'kanshictl switch docked' '--restore re-applies the pick kanshi replaced'
+	: > "$sd/log"; STUB_CURRENT=docked hmx --restore >/dev/null
+	is "$(cat "$sd/log")" '' '...and does nothing while the pick is active (control)'
+	: > "$sd/log"; STUB_RC=1 STUB_CURRENT=solo hmx --restore >/dev/null
+	is "$(choice)" '<none>' 'a pick that no longer matches the screens is forgotten'
+	: > "$sd/log"; STUB_CURRENT=solo hmx --restore >/dev/null
+	is "$(cat "$sd/log")" '' 'with no pick, --restore leaves kanshi alone'
 
 	# The popup closes when the script exits, so a failed switch must WAIT, or its error
 	# vanishes unread (mkDesktop 2026-10-06: every pick failed silently for weeks).

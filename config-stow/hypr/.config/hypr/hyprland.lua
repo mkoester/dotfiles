@@ -508,13 +508,15 @@ hl.bind(mod .. " + ALT + SHIFT + Return", hl.dsp.exec_cmd(gitaw_cmd),
 -- Moved off SUPER+SHIFT+D/S on 2026-08-10 to free the S pair for the named workspaces
 -- above; SUPER+ALT+D and SUPER+ALT+S were both unbound (the ALT layer holds the scrolling
 -- motions, which use C/F/comma/period/brackets/L only).
-hl.bind(mod .. " + ALT + D", hl.dsp.exec_cmd("kanshictl switch docked"), { description = "Monitors: docked" })
-hl.bind(mod .. " + ALT + S", hl.dsp.exec_cmd("kanshictl switch solo"),   { description = "Monitors: solo" })
-
 -- ABSOLUTE PATH, as with the cheat sheet and the messengers script: ~/.local/bin is on PATH
 -- only for INTERACTIVE shells, and a compositor-spawned process is not one — a bare name would
 -- fail to exec, the terminal would close instantly, and the bind would look dead with no error.
 local monitors = os.getenv("HOME") .. "/.local/bin/hypr-monitors"
+
+-- `hypr-monitors --switch`, not bare `kanshictl switch`: it also remembers the pick, so a
+-- profile's `exec … --restore` can re-apply it after kanshi auto-switches on a hot-plug flap.
+hl.bind(mod .. " + ALT + D", hl.dsp.exec_cmd(monitors .. " --switch docked"), { description = "Monitors: docked" })
+hl.bind(mod .. " + ALT + S", hl.dsp.exec_cmd(monitors .. " --switch solo"),   { description = "Monitors: solo" })
 hl.unbind(mod .. " + P")
 hl.bind(mod .. " + P",
         hl.dsp.exec_cmd("ghostty --class=mk.monitors -e " .. monitors .. " --fzf"),
