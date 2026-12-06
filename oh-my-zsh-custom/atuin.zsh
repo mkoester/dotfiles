@@ -23,14 +23,17 @@
 if command -v atuin >/dev/null 2>&1; then
   eval "$(atuin init zsh --disable-up-arrow)"
 
-  # Ctrl-R opens with `!(cd ` already in the query: fuzzy-syntax "doesn't contain (cd", which
+  # Ctrl-R opens with `!'(cd ` already in the query: fuzzy-syntax "doesn't contain (cd", which
   # hides the `(cd ~/repo && ga … && gcmsg …)` commit hand-overs from the list while keeping
   # them in history. Not `!^(cd`: older pastes start with a newline (^J) and would slip past a
   # prefix match. Delete the token to see everything; vicmd `/` stays unfiltered.
+  # THE `'` IS LOAD-BEARING. A bare `!(cd` is an inverse FUZZY term: it hides every command with
+  # `(`, then `c`, then `d` anywhere after it — e.g. `hl.monitor({ … }); hyprctl reload`, which
+  # Ctrl-R could not find (2026-12-06). `!'(cd` is inverse EXACT: only a literal `(cd`.
   # Needs search_mode = fuzzy (the default). On Esc/Ctrl-C atuin hands back the query, so the
   # token is stripped again and the line returns to what was typed before Ctrl-R.
   _atuin_search_hide_handover() {
-    local orig=$BUFFER filter='!(cd '
+    local orig=$BUFFER filter="!'(cd "
     BUFFER="$filter$orig"
     "$@"
     [[ $BUFFER == "$filter"* ]] && { BUFFER=$orig; CURSOR=$#BUFFER; }
