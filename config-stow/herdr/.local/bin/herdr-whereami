@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Say whether this shell runs inside a herdr session, and if so the names of its
+# workspace and tab. Reads the IDs herdr puts in every pane's environment, then asks
+# the server for their labels.
+#
+# Lives in dotfiles, not in the okf vault, on purpose: Claude Code's sandbox config
+# lists it in `excludedCommands`, so it runs unsandboxed — it must stay where an
+# agent's Bash cannot write (the vault is writable from a session).
+set -euo pipefail
+
+if [ "${HERDR_ENV:-}" != 1 ] || [ -z "${HERDR_WORKSPACE_ID:-}" ] || [ -z "${HERDR_TAB_ID:-}" ]; then
+	echo "You are not in a herdr session."
+	exit 0
+fi
+
+label() { # <herdr noun> <id> <json key>
+	herdr "$1" get "$2" | jq -er ".result.$3.label"
+}
+
+if ! ws="$(label workspace "$HERDR_WORKSPACE_ID" workspace)" ||
+	! tab="$(label tab "$HERDR_TAB_ID" tab)"; then
+	echo "In a herdr session (workspace $HERDR_WORKSPACE_ID, tab $HERDR_TAB_ID), but the server did not answer." >&2
+	exit 1
+fi
+
+echo "You are in a herdr session. The workspace title is $ws and the tab name is $tab."
