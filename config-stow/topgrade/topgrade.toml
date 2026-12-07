@@ -15,23 +15,23 @@
 [misc]
 cleanup = false             # topgrade's built-in cleanup is REPLACED by the [commands]
                             # block at the bottom — see the reasoning there.
-disable = ["hyprpm", "dotnet"]  # dotnet: replaced by a [commands] entry at the bottom.
+disable = ["hyprpm", "dotnet", "self_update"]
+                            # dotnet: replaced by a [commands] entry at the bottom.
                             # hyprpm: `hyprpm update` needs cmake (not installed) and there are
                             # NO Hyprland plugins on this box (~/.local/share/hyprpm
                             # does not exist), so the step could only ever fail.
                             # Re-enable + `paru -S cmake` if a plugin is ever installed
                             # (hyprland.lua's hyprshell note is the likely trigger).
-no_self_update = true       # topgrade is installed by a PACKAGE MANAGER on every machine here
-                            # (topgrade-bin from the AUR on Arch; brew on the Mac), so the
-                            # `system` / `brew_formula` step already upgrades it. The built-in
-                            # self-update downloads a GitHub release over the packaged binary —
-                            # root-owned, so it fails, and where it succeeded it would leave
-                            # pacman's file on disk replaced behind its back.
-                            # DELIBERATELY A SEPARATE KEY, NOT `disable = [… "self_update"]`:
-                            # an overlay in ~/.config/topgrade.d/*.toml REPLACES the `disable`
-                            # list per field (see the header), so a host that disables one step
-                            # would silently re-enable self-update. A key of its own survives.
-                            # Equivalents: --no-self-update, TOPGRADE_NO_SELF_UPGRADE=1.
+                            # self_update: topgrade is installed by a PACKAGE MANAGER on every
+                            # machine here (topgrade-bin from the AUR on Arch; brew on the Mac),
+                            # so the `system` / `brew_formula` step already upgrades it. The
+                            # built-in self-update downloads a GitHub release over the packaged
+                            # binary — root-owned, so it fails, and where it succeeded it would
+                            # leave pacman's file on disk replaced behind its back.
+                            # Was its own `no_self_update` key so host overlays could not drop it;
+                            # v18.0.0 removed that key (unknown field = hard parse error). Every
+                            # overlay in topgrade.d that sets `disable` must now REPEAT
+                            # "self_update", since it replaces this list per field (see header).
 sudo_loop = true            # keep sudo credentials warm for the whole run (no mid-run
                             # password prompt). Tradeoff: a walk-away Ctrl-C could reuse
                             # the cached sudo session — fine on a personal workstation.
