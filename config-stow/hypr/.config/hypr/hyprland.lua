@@ -794,6 +794,15 @@ hl.window_rule({ match = { class = "firefox", title = "^Picture-in-Picture$" }, 
 -- just pads itself with green felt.
 hl.window_rule({ match = { class = "sol.exe" }, float = true })
 
+-- Exiled Exchange 2 (Path of Exile 2 price checker) lays a transparent overlay window over the
+-- game (electron-overlay-window), and DMS turns blur on: everything behind it came out frosted
+-- at the correct size (2026-12-14). No blur, and no shadow or border, on a window that is meant
+-- to be invisible. The class is UNMEASURED: the AppImage's .desktop says StartupWMClass
+-- "Exiled Exchange 2", and an Electron X11 window may report the package name instead, so the
+-- pattern takes both until `hyprctl clients` shows the real one.
+hl.window_rule({ match = { class = "^(Exiled Exchange 2|exiled-exchange-2)$" },
+                 no_blur = true, no_shadow = true, border_size = 0 })
+
 -- Float the calendar reminder popup. THE ONE THUNDERBIRD WINDOW A STATIC RULE CAN SELECT, and
 -- the reason is worth reading before assuming the rest of this app is equally tractable.
 --
