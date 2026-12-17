@@ -43,8 +43,9 @@ THAT ROLLOUT IS FINISHED AND ITS OVERLAY IS GONE (2026-09-22): DMS does fingerpr
 unlock itself via enableFprint, hyprlock and swayidle are removed from dotfiles, and
 mkMac2014/dms/overlay.json — the last overlay, and the one that zeroed those three
 keys — folded back into base.json. The mechanism stays for the next staggered
-change; there is currently no overlay.json in the private repo, which is the
-expected steady state, not a missing file.
+change, and for a temporary per-host workaround that is meant to be removed. No
+overlay.json is the expected steady state, not a missing file. Whether any exist
+right now is recorded in the private repo's shared/dms/README.md, not here.
 
 IT IS `<hostname>/dms/overlay.json`, DELIBERATELY NOT `settings.json`. The
 per-host `settings.json` files are 2026-08-14 SNAPSHOTS with no consumer — the
