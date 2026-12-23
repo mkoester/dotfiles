@@ -1114,7 +1114,7 @@ cd config-stow && stow -t $HOME terminals && cd ..
 | **alacritty** | `~/.config/alacritty/alacritty.toml` | previous default, kept working |
 | **foot** | `~/.config/foot/foot.ini` | CPU-rendered, uses no VRAM: for when a game fills the GPU (`foot herdr`). Installed by hand, not by `install.sh`. Colours are ghostty's built-in defaults, not Nord |
 
-**Why one package and not three**, against this repo's usual one-package-per-tool habit: these are alternatives of the same thing, kept deliberately consistent (MesloLGS Nerd Font, Nord palette, the same clipboard keys) so that a fallback is actually usable when reached. Their configs live in three separate directories, so stow folds them with no conflict. **A fallback you have to configure before you can use it is not a fallback.**
+**Why one package and not several**, against this repo's usual one-package-per-tool habit: these are alternatives of the same thing, kept deliberately consistent (MesloLGS Nerd Font, the same clipboard keys; kitty and alacritty use Nord, but ghostty sets no theme and runs on its built-in colours, which foot copies) so that a fallback is actually usable when reached. Their configs live in separate directories, so stow folds them with no conflict. **A fallback you have to configure before you can use it is not a fallback.**
 
 Tracked only since 2026-08-10. Before that all three were hand-made on `mkDell` and synced nowhere, so every other machine got a terminal with none of the keybinds and none of the font — the same silent-divergence failure that got herdr's `config.toml` tracked.
 
