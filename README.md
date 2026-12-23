@@ -1099,7 +1099,7 @@ paru -Rns hyprlock swayidle
 
 If the deletion is already pulled, `rm` the four symlinks by hand — that is all `stow -D` would have done.
 
-## terminals — ghostty (default), kitty, alacritty
+## terminals — ghostty (default), kitty, alacritty, foot
 
 One stow package, three terminal emulators, stowed together under `DF_DESKTOP`:
 
@@ -1112,6 +1112,7 @@ cd config-stow && stow -t $HOME terminals && cd ..
 | **ghostty** | `~/.config/ghostty/config` | **default since 2026-08-10** — what `hyprland.lua`'s `term`, niri's `MOD+RETURN` and the three class-pinned launchers spawn |
 | **kitty** | `~/.config/kitty/kitty.conf` | fallback |
 | **alacritty** | `~/.config/alacritty/alacritty.toml` | previous default, kept working |
+| **foot** | `~/.config/foot/foot.ini` | CPU-rendered, uses no VRAM: for when a game fills the GPU (`foot herdr`). Installed by hand, not by `install.sh`. Colours are ghostty's built-in defaults, not Nord |
 
 **Why one package and not three**, against this repo's usual one-package-per-tool habit: these are alternatives of the same thing, kept deliberately consistent (MesloLGS Nerd Font, Nord palette, the same clipboard keys) so that a fallback is actually usable when reached. Their configs live in three separate directories, so stow folds them with no conflict. **A fallback you have to configure before you can use it is not a fallback.**
 
