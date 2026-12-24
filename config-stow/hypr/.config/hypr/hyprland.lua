@@ -800,8 +800,18 @@ hl.window_rule({ match = { class = "sol.exe" }, float = true })
 -- to be invisible. Class measured off the live window (2026-12-14, mkTuxedoCachy, XWayland):
 -- `exiled-exchange-2` — NOT the AppImage .desktop's StartupWMClass "Exiled Exchange 2", which
 -- is only the title. Verified: the game and Steam render sharp with the overlay running.
+--
+-- `pin` + `focus_on_activate` (2026-12-24): with the game in Hyprland fullscreen
+-- (fullscreen 2), the overlay window was mapped at the game's exact geometry yet drawn BEHIND
+-- it, and its hotkey (Shift+Space) asked for focus that Hyprland refused: the cursor appeared,
+-- the overlay did not, and an event log showed no focus change on any press. `pin` draws it
+-- above the fullscreen game; `focus_on_activate` lets it take the focus it asks for. `pin`
+-- also puts it on EVERY workspace, so EE2's own `hideOverlayOnBlur` must be on (kept in its
+-- config copy, poe2-notes ee2/config.json): with it, the overlay is gone off the game's
+-- workspace. Verified in game: shows on Shift+Space, hidden on other workspaces.
 hl.window_rule({ match = { class = "^exiled-exchange-2$" },
-                 no_blur = true, no_shadow = true, border_size = 0 })
+                 no_blur = true, no_shadow = true, border_size = 0,
+                 pin = true, focus_on_activate = true })
 
 -- Float the calendar reminder popup. THE ONE THUNDERBIRD WINDOW A STATIC RULE CAN SELECT, and
 -- the reason is worth reading before assuming the rest of this app is equally tractable.
