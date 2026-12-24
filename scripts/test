@@ -904,6 +904,67 @@ else
 		| grep -c 'ERROR')" '1' 'a profile name with a space is refused'
 fi
 
+section 'hypr-hdmi-resync — 30 Hz and back'
+HR="$REPO/config-stow/hypr/.local/bin/hypr-hdmi-resync"
+if ! command -v python3 >/dev/null 2>&1; then
+	skip 'hypr-hdmi-resync' 'python3 not installed'
+else
+	F="$REPO/tests/fixtures/hypr-hdmi-resync-monitors.json"
+	dry() { python3 "$HR" --dry-run --monitors-json "$F" "$@" 2>&1; }
+
+	# The position and scale come from the LIVE monitor. A hard-coded position (1600x0, carried
+	# over from another machine) once placed the output on top of its neighbour.
+	is "$(dry)" 'hl.monitor({ output = "HDMI-A-1", mode = "3840x2160@30", position = "0x0", scale = 1 })' \
+		'the default output keeps its live position and scale'
+	# Control for the line above: a negative x has to come through unchanged as well.
+	is "$(dry DP-2 --rate 59.95 | grep -o 'position = "[^"]*"')" 'position = "-2560x0"' \
+		'a negative position is passed through'
+	# The fixture has two HDMI outputs, but one is disabled. Only enabled outputs count.
+	is "$(dry | grep -c HDMI-A-2)" '0' 'a disabled HDMI output is not picked'
+	is "$(dry HDMI-A-2 | grep -c 'no enabled output')" '1' '…nor can it be named'
+	# Hyprland ignores a mode the panel does not offer without saying so. Refuse it up front.
+	is "$(dry --rate 24 | grep -c 'offers no 3840x2160 mode at 24 Hz')" '1' \
+		'a rate the output does not list is refused'
+	# The older fixture has no availableModes at all: the check must not refuse everything then.
+	is "$(python3 "$HR" --dry-run --monitors-json "$REPO/tests/fixtures/hypr-monitors-live.json" \
+		2>&1 | grep -c 'mode = "3840x2160@30"')" '1' 'missing availableModes skips the check'
+
+	# THE SEQUENCE, against a stub hyprctl that keeps the current rate in a file.
+	sd="$(work)"; mkdir -p "$sd/bin"
+	cat > "$sd/bin/hyprctl" <<-'STUB'
+		#!/usr/bin/env bash
+		echo "$*" >> "$STUB_DIR/log"
+		rate="$(cat "$STUB_DIR/rate" 2>/dev/null || echo 59.997)"
+		case "$1 $2" in
+		'-j monitors') sed "s/\"refreshRate\": 59.997/\"refreshRate\": $rate/" "$STUB_FIXTURE" ;;
+		eval*) [ -n "${STUB_IGNORE:-}" ] || echo 30.0 > "$STUB_DIR/rate" ;;
+		reload*) echo "${STUB_RELOAD_RATE:-59.997}" > "$STUB_DIR/rate" ;;
+		esac
+	STUB
+	chmod u+x "$sd/bin/hyprctl"
+	run() {
+		: > "$sd/log"; rm -f "$sd/rate"
+		STUB_DIR="$sd" STUB_FIXTURE="$F" PATH="$sd/bin:$PATH" python3 "$HR" --hold 0 "$@" 2>&1
+	}
+	steps() { grep -v '^-j monitors' "$sd/log" | cut -d' ' -f1 | paste -sd' '; }
+
+	out="$(run)"; rc=$?
+	is "$rc" '0' 'a resync that drops and comes back exits 0'
+	is "$(steps)" 'eval reload' '…by eval, then reload, in that order'
+	is "$(grep -c 'after reload' <<<"$out")" '1' '…and reports the rate after the reload'
+
+	# The switch did nothing: stop and say so, and do not reload, since nothing changed.
+	out="$(STUB_IGNORE=1 run)"; rc=$?
+	is "$rc" '1' 'an ignored mode switch exits 1'
+	is "$(grep -c 'did not apply 30 Hz' <<<"$out")" '1' '…and says the mode was not applied'
+	is "$(steps)" 'eval' '…without reloading'
+
+	# The reload left the output at a different rate: that is a failure as well, not success.
+	out="$(STUB_RELOAD_RATE=30.0 run)"; rc=$?
+	is "$rc" '1' 'an output still at 30 Hz after the reload exits 1'
+	rm -rf "$sd"
+fi
+
 section 'hypr-window-capture — window state recorder'
 HWC="$REPO/config-stow/hypr/.local/bin/hypr-window-capture"
 if ! command -v python3 >/dev/null 2>&1; then

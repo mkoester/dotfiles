@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""hypr-hdmi-resync — drop an output to 30 Hz, wait, then let `hyprctl reload` restore it.
+
+    hypr-hdmi-resync [OUTPUT] [--rate HZ] [--hold SECONDS] [--dry-run]
+
+WHY (2026-12-24)
+----------------
+A 4K panel behind an HDMI switch comes up without a usable picture at 60 Hz until the link is
+renegotiated. Switching to 30 Hz and back does that. This is the hand-run recipe as a script:
+
+    hyprctl eval 'hl.monitor({ output = …, mode = "WxH@30", position = …, scale = … })'
+    sleep 20; hyprctl reload
+
+The geometry comes from the LIVE `hyprctl -j monitors`, never from a config, so the output keeps
+its place in the layout while at 30 Hz. A hard-coded position put it over a neighbour on another
+machine.
+
+Restoring goes through `hyprctl reload` rather than a second `hl.monitor` with the old rate on
+purpose: the configs use `mode = "preferred"`, and a pinned rate has to match the panel's exact
+value (59.997, not 60) or Hyprland silently falls back. The reload re-applies whatever the config
+says, which is the state the output should return to.
+
+Hyprland ignores a mode the output does not offer, and it does so without an error. The script
+therefore checks `availableModes` first, and reads the refresh rate back after the switch.
+Without that check, "the switch did nothing" and "the switch worked" would print the same.
+
+OUTPUT defaults to the one enabled monitor whose name starts with HDMI. With none or several,
+name it explicitly.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+MODE_RE = re.compile(r"^(\d+)x(\d+)@([\d.]+)Hz$")
+
+
+def die(msg):
+    print(f"hypr-hdmi-resync: ERROR: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def hyprctl(*args):
+    r = subprocess.run(["hyprctl", *args], capture_output=True, text=True)
+    if r.returncode != 0:
+        die(f"hyprctl {' '.join(args)} failed: {(r.stderr or r.stdout).strip()}")
+    return r.stdout
+
+
+def load_monitors(path):
+    raw = open(path).read() if path else hyprctl("-j", "monitors")
+    return [m for m in json.loads(raw) if not m.get("disabled")]
+
+
+def pick(monitors, name):
+    """The monitor to resync: the one named, or the only enabled HDMI output."""
+    if name:
+        hits = [m for m in monitors if m["name"] == name]
+        if not hits:
+            die(f"no enabled output named {name!r} (have: {', '.join(m['name'] for m in monitors)})")
+        return hits[0]
+    hdmi = [m for m in monitors if m["name"].startswith("HDMI")]
+    if len(hdmi) != 1:
+        found = ", ".join(m["name"] for m in hdmi) or "none"
+        die(f"expected exactly one enabled HDMI output, found {found}: name one as an argument")
+    return hdmi[0]
+
+
+def offers(monitor, rate):
+    """True/False if the monitor lists a mode at its resolution and ~rate; None if it lists none."""
+    modes = monitor.get("availableModes")
+    if not modes:
+        return None
+    for mode in modes:
+        m = MODE_RE.match(mode)
+        if m and (int(m[1]), int(m[2])) == (monitor["width"], monitor["height"]) \
+                and abs(float(m[3]) - rate) < 0.5:
+            return True
+    return False
+
+
+def fmt_num(x):
+    """1.0 -> "1", 1.5 -> "1.5": the form the configs use."""
+    return f"{x:g}"
+
+
+def expression(monitor, rate):
+    """The hl.monitor() call that keeps position and scale and changes only the refresh rate."""
+    return (
+        f'hl.monitor({{ output = "{monitor["name"]}", '
+        f'mode = "{monitor["width"]}x{monitor["height"]}@{fmt_num(rate)}", '
+        f'position = "{monitor["x"]}x{monitor["y"]}", '
+        f'scale = {fmt_num(monitor["scale"])} }})'
+    )
+
+
+def wait_for_rate(name, near, timeout=5.0):
+    """Poll until `name` reports a refresh rate within 0.5 Hz of `near`; return the last one read."""
+    deadline = time.monotonic() + timeout
+    while True:
+        current = pick(load_monitors(None), name)["refreshRate"]
+        if abs(current - near) < 0.5 or time.monotonic() >= deadline:
+            return current
+        time.sleep(0.25)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("output", nargs="?", help="output name (default: the only enabled HDMI-*)")
+    ap.add_argument("--rate", type=float, default=30, help="temporary refresh rate (default 30)")
+    ap.add_argument("--hold", type=float, default=20, help="seconds to stay there (default 20)")
+    ap.add_argument("--dry-run", action="store_true", help="print the hl.monitor() call and stop")
+    ap.add_argument("--monitors-json", metavar="FILE", help=argparse.SUPPRESS)  # tests only
+    a = ap.parse_args()
+
+    mon = pick(load_monitors(a.monitors_json), a.output)
+    name, before = mon["name"], mon["refreshRate"]
+    if offers(mon, a.rate) is False:
+        die(f"{name} offers no {mon['width']}x{mon['height']} mode at {fmt_num(a.rate)} Hz: "
+            f"{' '.join(mon['availableModes'])}")
+    expr = expression(mon, a.rate)
+    if a.dry_run:
+        print(expr)
+        return
+
+    print(f"{name}: {mon['width']}x{mon['height']}@{before:.3f} at {mon['x']}x{mon['y']}")
+    hyprctl("eval", expr)
+    now = wait_for_rate(name, a.rate)
+    if abs(now - a.rate) >= 0.5:
+        # Nothing changed, so there is nothing to restore: stop instead of waiting for nothing.
+        die(f"{name} is still at {now:.3f} Hz: Hyprland did not apply {fmt_num(a.rate)} Hz")
+    print(f"{name}: {now:.3f} Hz, holding {fmt_num(a.hold)} s …")
+    time.sleep(a.hold)
+
+    hyprctl("reload")
+    after = wait_for_rate(name, before)
+    print(f"{name}: {after:.3f} Hz after reload")
+    if abs(after - before) >= 0.5:
+        die(f"{name} came back at {after:.3f} Hz, not {before:.3f}")
+
+
+if __name__ == "__main__":
+    main()

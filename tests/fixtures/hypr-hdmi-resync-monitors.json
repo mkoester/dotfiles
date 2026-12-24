@@ -1,0 +1,8 @@
+[
+  {"name": "DP-2", "width": 2560, "height": 1440, "refreshRate": 59.951, "x": -2560, "y": 0, "scale": 1.0, "disabled": false,
+   "availableModes": ["2560x1440@59.95Hz"]},
+  {"name": "HDMI-A-1", "width": 3840, "height": 2160, "refreshRate": 59.997, "x": 0, "y": 0, "scale": 1.0, "disabled": false,
+   "availableModes": ["3840x2160@60.00Hz", "3840x2160@30.00Hz", "1920x1080@60.00Hz"]},
+  {"name": "HDMI-A-2", "width": 1920, "height": 1080, "refreshRate": 60.0, "x": 0, "y": 0, "scale": 1.5, "disabled": true,
+   "availableModes": ["1920x1080@60.00Hz"]}
+]
