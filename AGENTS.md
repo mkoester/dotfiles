@@ -15,3 +15,10 @@
   not enough. Any change that adds a file to a package needs this step in its hand-over, once per
   machine. (2026-12-13: `herdr-whereami` went missing for a week this way, and its
   SessionStart hook said nothing.)
+- **A refused `kanshictl switch <name>` usually means a screen is missing, not a broken config.**
+  A profile matches only when the outputs it names and the connected outputs are the same set,
+  so one screen that is unplugged or showing another machine's input disables every profile that
+  names it. Compare the connected screens (`grep 'drm: Description'` in the newest
+  `$XDG_RUNTIME_DIR/hypr/*/hyprland.log`) with the profile, then add a same-named variant for
+  that set of screens in the private overlay. (2026-12-24: a three-screen `solo` refused with
+  two screens connected.)
